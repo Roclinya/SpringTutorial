@@ -5,6 +5,7 @@ import com.tutorial.SpringTutorial.entity.Member;
 import com.tutorial.SpringTutorial.repository.MemberRepository;
 import com.tutorial.SpringTutorial.vo.MemberCreateRequest;
 import com.tutorial.SpringTutorial.vo.MemberResponse;
+import jakarta.persistence.EntityManager;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Service;
@@ -17,10 +18,12 @@ public class MemberServiceImpl implements MemberService {
 
     private final MemberRepository memberRepository;
     private final RedissonClient redissonClient;
+    private final EntityManager entityManager;
 
-    public MemberServiceImpl(MemberRepository memberRepository, RedissonClient redissonClient) {
+    public MemberServiceImpl(MemberRepository memberRepository, RedissonClient redissonClient, EntityManager entityManager) {
         this.memberRepository = memberRepository;
         this.redissonClient = redissonClient;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -58,6 +61,36 @@ public class MemberServiceImpl implements MemberService {
         }
 
         Member savedMember = memberRepository.save(member);
+        return new MemberResponse(savedMember.getId(), savedMember.getUsrName(), savedMember.geteMail());
+    }
+
+    @Override
+    @Transactional
+    public MemberResponse updateMember2(Long memberId, MemberCreateRequest request, long holdLockMillis, long lockTimeoutMillis) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new IllegalArgumentException("Member not found: " + memberId));
+
+        member.setUsrName(request.getUsrName().trim());
+        member.seteMail(request.geteMail().trim());
+        member.setUsrPwd(request.getUsrPwd().trim());
+
+        long safeTimeoutMillis = Math.max(lockTimeoutMillis, 1L);
+        // H2-specific setting for current transaction/connection to fail quickly on lock waits.
+        entityManager.createNativeQuery("SET LOCK_TIMEOUT " + safeTimeoutMillis).executeUpdate();
+
+        // Flush now so UPDATE is sent immediately and row lock is acquired before sleeping.
+        Member savedMember = memberRepository.saveAndFlush(member);
+
+        long safeDelayMillis = Math.max(holdLockMillis, 0L);
+        if (safeDelayMillis > 0) {
+            try {
+                Thread.sleep(safeDelayMillis);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while holding DB lock in updateMember2.", e);
+            }
+        }
+
         return new MemberResponse(savedMember.getId(), savedMember.getUsrName(), savedMember.geteMail());
     }
 

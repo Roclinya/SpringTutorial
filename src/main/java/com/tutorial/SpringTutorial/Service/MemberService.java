@@ -9,5 +9,7 @@ public interface MemberService {
     MemberResponse createMemberWithSlowCommit(MemberCreateRequest request, long commitDelayMillis);
 
     MemberResponse updateMember(Long memberId, MemberCreateRequest request, long holdLockMillis);
+
+    MemberResponse updateMember2(Long memberId, MemberCreateRequest request, long holdLockMillis, long lockTimeoutMillis);
 }
 

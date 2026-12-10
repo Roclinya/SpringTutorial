@@ -63,6 +63,15 @@ public class MemberController {
         return ResponseEntity.ok(memberService.updateMember(id, request, holdLockMillis));
     }
 
+    @PutMapping("/update2/{id}")
+    public ResponseEntity<MemberResponse> updateMember2(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody MemberCreateRequest request,
+            @RequestParam(defaultValue = "0") long holdLockMillis,
+            @RequestParam(defaultValue = "1000") long lockTimeoutMillis) {
+        return ResponseEntity.ok(memberService.updateMember2(id, request, holdLockMillis, lockTimeoutMillis));
+    }
+
     @PostMapping("/scheduler/trigger")
     public ResponseEntity<String> triggerSchedulerCreateMember() {
         memberCreateScheduler.triggerCreateMemberNow();
